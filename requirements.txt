@@ -1,0 +1,6 @@
+ollama
+faster-whisper
+piper-tts
+sounddevice
+numpy
+python-dotenv
