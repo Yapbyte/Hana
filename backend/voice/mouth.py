@@ -1,65 +1,94 @@
 """
-Hana's mouth — speaks text with Piper TTS.
+Hana's mouth — Kokoro TTS (offline, free forever).
+Clean text preprocessing — no stutters, no letter sounds.
 """
 
 import re
 import numpy as np
 import sounddevice as sd
-from piper import PiperVoice
-from backend.core import config
+from kokoro import KPipeline
 
-_voice_config = config.get_voice_config()
-VOICE_PATH = config.CONFIG_PATH.parent / _voice_config["tts_voice"]
+# ---- Config ----
+VOICE = "af_heart"          # try af_bella, af_nicole, af_sky
+SAMPLE_RATE = 24000
+USE_EMOTIONIZE = True
 
-_voice = None
-
-
-def _load_voice():
-    global _voice
-    if _voice is None:
-        _voice = PiperVoice.load(str(VOICE_PATH))
+_pipeline = None
 
 
+def _load_pipeline():
+    global _pipeline
+    if _pipeline is None:
+        print("Loading Kokoro TTS...")
+        _pipeline = KPipeline(lang_code="a")
+
+
+# ============================================================
+# TEXT PREPROCESSING
+# ============================================================
+
+SOUND_REPLACEMENTS = {
+    "tch": "",
+    "pfft": "heh",
+    "hmph": "hmph",
+    "hmm": "hmm",
+    "ugh": "ugh",
+    "eh": "eh",
+    "hah": "hah",
+    "grr": "grr",
+    "tsk": "tsk",
+    "y-you": "y-you",
+}
+
+EMPHASIS_WORDS = [
+    "idiot", "dummy", "moron", "dork", "clueless",
+    "ridiculous", "hopeless", "annoying", "whatever", "seriously"]
+
+
+
+def preprocess_text(text: str) -> str:
+    """Clean text so Kokoro pronounces it naturally."""
+    if not text:
+        return text
+
+    for sound, replacement in SOUND_REPLACEMENTS.items():
+        text = re.sub(rf"\b{sound}\b", replacement, text, flags=re.IGNORECASE)
+
+    text = re.sub(r"\b[A-Za-z]-(?=[A-Za-z])", "", text)
+    text = text.replace("...", ". . .")
+
+    for word in EMPHASIS_WORDS:
+        text = re.sub(rf"\b{word}\b", word.upper(), text, flags=re.IGNORECASE)
+
+    text = re.sub(r"\s+", " ", text).strip()
+    return text
+
+
+# ============================================================
+# SPEAK
+# ============================================================
 
 def speak(text: str) -> None:
-    text = text.strip()
-
-    # Remove only a recognized emotion tag at the beginning.
-    text = re.sub(
-        r"^\[(happy|shy|sad|excited|pouty|sleepy|neutral)\]\s*",
-        "",
-        text,
-        flags=re.IGNORECASE,
-    )
-
-    # Remove outer brackets if the entire response is wrapped in them.
-    if text.startswith("[") and text.endswith("]"):
-        text = text[1:-1].strip()
-
-    if not text:
+    """Synthesize and play text with Kokoro."""
+    if not text.strip():
         return
 
-    _load_voice()
+    if USE_EMOTIONIZE:
+        text = preprocess_text(text)
+
+    if not text.strip():
+        return
+
+    _load_pipeline()
 
     audio_chunks = []
-    sample_rate = None
-
-    for chunk in _voice.synthesize(text):
-        if hasattr(chunk, "audio_int16_bytes"):
-            audio_chunks.append(chunk.audio_int16_bytes)
-            if sample_rate is None:
-                sample_rate = chunk.sample_rate
-        else:
-            audio_chunks.append(chunk)
+    for _, _, audio in _pipeline(text, voice=VOICE):
+        if audio is not None:
+            audio_chunks.append(audio)
 
     if not audio_chunks:
         return
 
-    all_bytes = b"".join(audio_chunks)
-    audio_array = np.frombuffer(all_bytes, dtype=np.int16)
-
-    if sample_rate is None:
-        sample_rate = _voice.config.sample_rate
-
-    sd.play(audio_array, samplerate=sample_rate)
+    full_audio = np.concatenate(audio_chunks)
+    sd.play(full_audio, samplerate=SAMPLE_RATE)
     sd.wait()

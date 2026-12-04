@@ -1,12 +1,11 @@
 """
 Hana's entry point. Run with: python -m backend
-Full pipeline: ears → brain → mouth → memory
+Pipeline: ears → brain → mouth
 """
 
 import logging
 import sys
 from pathlib import Path
-import re
 
 from backend.core import config
 from backend.core.brain import chat
@@ -14,7 +13,7 @@ from backend.voice.ears import listen
 from backend.voice.mouth import speak
 
 # ---- Logging ----
-LOG_DIR = Path(__file__).resolve().parent.parent / config.get_path("logs")
+LOG_DIR = Path(__file__).resolve().parent.parent / config.get_logs_path()
 LOG_DIR.mkdir(parents=True, exist_ok=True)
 
 logging.basicConfig(
@@ -45,38 +44,29 @@ def main():
             if not user_text.strip():
                 continue
 
-            exit_commands = {"exit", "quit", "bye", "goodbye", "stop"}
-            normalized_text = user_text.lower().strip()
-            normalized_text = normalized_text.strip(".,!? ")
-
-            if normalized_text in exit_commands:
-                print(f"{name}: [sad] Bye-bye for now~")
-
-                try:
-                    speak("Bye-bye for now~")
-                except Exception as e:
-                    logger.error(f"Mouth error during exit: {e}")
-
+            if user_text.lower().strip() in ("exit", "quit", "bye", "goodbye"):
+                print(f"{name}: Bye-bye for now~")
+                speak("Bye-bye for now")
                 break
 
             logger.info(f"User: {user_text}")
             print(f"You: {user_text}")
             print(f"{name} is thinking...")
 
-            clean_text, emotion = chat(user_text)
+            reply = chat(user_text)
 
-            print(f"{name}: [{emotion}] {clean_text}\n")
-            logger.info(f"{name}: [{emotion}] {clean_text}")
+            print(f"{name}: {reply}\n")
+            logger.info(f"{name}: {reply}")
 
             try:
-                speak(clean_text)
+                speak(reply)
             except Exception as e:
                 logger.error(f"Mouth error: {e}")
 
     except KeyboardInterrupt:
-        print(f"\n{name}: [sad] Bye-bye for now~")
+        print(f"\n{name}: Bye-bye for now")
         try:
-            speak("Bye-bye for now~")
+            speak("Bye-bye for now")
         except Exception:
             pass
 

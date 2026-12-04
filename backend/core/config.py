@@ -27,13 +27,9 @@ def get_system_prompt() -> str:
     return CONFIG["personality"]["system_prompt"]
 
 
-def get_traits() -> list:
-    return CONFIG["personality"]["traits"]
-
-
-def get_path(name: str) -> str:
-    return CONFIG["paths"][name]
-
-
 def get_voice_config() -> dict:
     return CONFIG["voice"]
+
+
+def get_logs_path() -> str:
+    return CONFIG["paths"]["logs"]

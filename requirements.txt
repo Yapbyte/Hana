@@ -1,6 +1,6 @@
 ollama
 faster-whisper
-piper-tts
+kokoro
+soundfile
 sounddevice
 numpy
-python-dotenv
