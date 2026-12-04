@@ -1,6 +1,6 @@
 <div align="center">
 
-# Hana
+# HANA
 
 ### A customizable, local AI companion for your desktop
 
